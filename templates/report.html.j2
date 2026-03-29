@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ReconBot Report — {{ result.domain }}</title>
+<style>{{ css }}</style>
+</head>
+<body>
+
+<header class="report-header">
+  <div class="header-brand">
+    <span class="brand-icon">🔍</span>
+    <span class="brand-name">ReconBot</span>
+    <span class="brand-sub">Passive Reconnaissance Report</span>
+  </div>
+  <div class="header-meta">
+    <div class="meta-item"><span class="meta-label">Target</span><span class="meta-value">{{ result.domain }}</span></div>
+    <div class="meta-item"><span class="meta-label">Scan ID</span><span class="meta-value">{{ result.scan_id }}</span></div>
+    <div class="meta-item"><span class="meta-label">Generated</span><span class="meta-value">{{ now }}</span></div>
+    <div class="meta-item"><span class="meta-label">Duration</span><span class="meta-value">{{ result.duration_seconds }}s</span></div>
+  </div>
+</header>
+
+<!-- Risk Score Banner -->
+<div class="risk-banner risk-{{ result.risk_label.value }}">
+  <div class="risk-score-circle">{{ result.risk_score }}</div>
+  <div class="risk-details">
+    <div class="risk-label-text">{{ result.risk_label.value | upper }} RISK</div>
+    <div class="risk-counts">
+      {% set counts = namespace(critical=0, high=0, medium=0, low=0, info=0) %}
+      {% for f in result.all_findings %}
+        {% if f.risk.value == 'critical' %}{% set counts.critical = counts.critical + 1 %}
+        {% elif f.risk.value == 'high' %}{% set counts.high = counts.high + 1 %}
+        {% elif f.risk.value == 'medium' %}{% set counts.medium = counts.medium + 1 %}
+        {% elif f.risk.value == 'low' %}{% set counts.low = counts.low + 1 %}
+        {% else %}{% set counts.info = counts.info + 1 %}{% endif %}
+      {% endfor %}
+      <span class="badge badge-critical">{{ counts.critical }} Critical</span>
+      <span class="badge badge-high">{{ counts.high }} High</span>
+      <span class="badge badge-medium">{{ counts.medium }} Medium</span>
+      <span class="badge badge-low">{{ counts.low }} Low</span>
+      <span class="badge badge-info">{{ counts.info }} Info</span>
+    </div>
+  </div>
+</div>
+
+<!-- Executive Summary -->
+{% if result.executive_summary %}
+<section class="section">
+  <h2 class="section-title">Executive Summary</h2>
+  <div class="card executive-summary">
+    <p>{{ result.executive_summary }}</p>
+  </div>
+</section>
+{% endif %}
+
+<!-- Charts -->
+<section class="section">
+  <h2 class="section-title">Visualizations</h2>
+  <div class="charts-grid">
+    {% if charts.risk_pie %}
+    <div class="chart-card">
+      <img src="data:image/png;base64,{{ charts.risk_pie }}" alt="Risk Distribution" class="chart-img">
+    </div>
+    {% endif %}
+    {% if charts.subdomain_bar %}
+    <div class="chart-card">
+      <img src="data:image/png;base64,{{ charts.subdomain_bar }}" alt="Subdomain Ports" class="chart-img">
+    </div>
+    {% endif %}
+  </div>
+  {% if charts.network_graph %}
+  <div class="chart-card chart-full">
+    <img src="data:image/png;base64,{{ charts.network_graph }}" alt="Network Graph" class="chart-img">
+  </div>
+  {% endif %}
+</section>
+
+<!-- All Findings -->
+{% if result.all_findings %}
+<section class="section">
+  <h2 class="section-title">All Findings <span class="count-badge">{{ result.all_findings | length }}</span></h2>
+  <div class="card">
+    <table class="data-table">
+      <thead>
+        <tr><th>Risk</th><th>Finding</th><th>Source</th><th>Recommendation</th></tr>
+      </thead>
+      <tbody>
+        {% for f in result.all_findings | sort(attribute='risk.value') %}
+        <tr>
+          <td><span class="badge badge-{{ f.risk.value }}">{{ f.risk.value | upper }}</span></td>
+          <td>
+            <strong>{{ f.title }}</strong>
+            {% if f.description %}<br><small class="muted">{{ f.description }}</small>{% endif %}
+            {% if f.evidence %}<br><code class="evidence">{{ f.evidence[:200] }}</code>{% endif %}
+          </td>
+          <td><span class="source-tag">{{ f.source }}</span></td>
+          <td><small>{{ f.recommendation }}</small></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- WHOIS -->
+{% if result.whois %}
+<section class="section">
+  <h2 class="section-title">WHOIS</h2>
+  <div class="card">
+    <div class="info-grid">
+      <div class="info-item"><span class="info-label">Registrar</span><span>{{ result.whois.registrar or '—' }}</span></div>
+      <div class="info-item"><span class="info-label">Org</span><span>{{ result.whois.org or '—' }}</span></div>
+      <div class="info-item"><span class="info-label">Country</span><span>{{ result.whois.country or '—' }}</span></div>
+      <div class="info-item"><span class="info-label">Created</span><span>{{ result.whois.creation_date or '—' }}</span></div>
+      <div class="info-item"><span class="info-label">Expires</span><span>{{ result.whois.expiration_date or '—' }}</span></div>
+      <div class="info-item"><span class="info-label">Updated</span><span>{{ result.whois.updated_date or '—' }}</span></div>
+    </div>
+    {% if result.whois.name_servers %}
+    <div class="mt-10">
+      <span class="info-label">Nameservers</span>
+      {% for ns in result.whois.name_servers %}<span class="tag">{{ ns }}</span>{% endfor %}
+    </div>
+    {% endif %}
+    {% if result.whois.emails %}
+    <div class="mt-10">
+      <span class="info-label">Emails</span>
+      {% for e in result.whois.emails %}<span class="tag">{{ e }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<!-- DNS -->
+{% if result.dns %}
+<section class="section">
+  <h2 class="section-title">DNS Records</h2>
+  <div class="card">
+    {% if result.dns.zone_transfer_vulnerable %}
+    <div class="alert alert-critical">⚠ Zone transfer is ENABLED — all DNS records are publicly exposed</div>
+    {% endif %}
+    <div class="dns-grid">
+      <div class="dns-item">
+        <span class="info-label">SPF</span>
+        {% if result.dns.spf_record %}
+          <code class="code-block">{{ result.dns.spf_record }}</code>
+        {% else %}
+          <span class="badge badge-high">MISSING</span>
+        {% endif %}
+      </div>
+      <div class="dns-item">
+        <span class="info-label">DMARC</span>
+        {% if result.dns.dmarc_record %}
+          <code class="code-block">{{ result.dns.dmarc_record }}</code>
+          <span class="badge badge-{{ 'critical' if result.dns.dmarc_policy == 'none' else 'info' }}">
+            p={{ result.dns.dmarc_policy }}
+          </span>
+        {% else %}
+          <span class="badge badge-high">MISSING</span>
+        {% endif %}
+      </div>
+    </div>
+    <table class="data-table mt-10">
+      <thead><tr><th>Type</th><th>Values</th></tr></thead>
+      <tbody>
+        {% for rec in result.dns.records %}
+        {% if rec.values %}
+        <tr>
+          <td><span class="tag">{{ rec.record_type }}</span></td>
+          <td>{% for v in rec.values %}<code class="code-inline">{{ v }}</code><br>{% endfor %}</td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- Subdomains -->
+{% if result.subdomains and result.subdomains.subdomains %}
+<section class="section">
+  <h2 class="section-title">Subdomains <span class="count-badge">{{ result.subdomains.total }}</span></h2>
+  <div class="card">
+    <table class="data-table">
+      <thead><tr><th>Subdomain</th><th>IPs</th><th>CNAME</th><th>Open Ports</th></tr></thead>
+      <tbody>
+        {% for sub in result.subdomains.subdomains %}
+        <tr>
+          <td><strong>{{ sub.name }}</strong></td>
+          <td>{% for ip in sub.ips %}<code class="code-inline">{{ ip }}</code> {% endfor %}</td>
+          <td>{% if sub.cname %}<code class="code-inline">{{ sub.cname }}</code>{% else %}—{% endif %}</td>
+          <td>{% for p in sub.open_ports %}<span class="port-tag">{{ p }}</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- OSINT -->
+{% if result.osint %}
+<section class="section">
+  <h2 class="section-title">OSINT</h2>
+  <div class="two-col">
+    {% if result.osint.emails %}
+    <div class="card">
+      <h3 class="card-title">Exposed Emails ({{ result.osint.emails | length }})</h3>
+      {% for email in result.osint.emails %}
+      <div class="list-item">{{ email }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+    {% if result.osint.employees %}
+    <div class="card">
+      <h3 class="card-title">Employees ({{ result.osint.employees | length }})</h3>
+      {% for emp in result.osint.employees %}
+      <div class="list-item"><strong>{{ emp.name }}</strong> — {{ emp.position }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% if result.osint.technologies %}
+  <div class="card mt-10">
+    <h3 class="card-title">Technology Stack</h3>
+    {% for tech in result.osint.technologies %}
+    <span class="tag">{{ tech.name }}{% if tech.version %} {{ tech.version }}{% endif %}</span>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if result.osint.virustotal_data %}
+  <div class="card mt-10">
+    <h3 class="card-title">VirusTotal</h3>
+    {% set vt = result.osint.virustotal_data %}
+    <span class="badge badge-{{ 'critical' if vt.malicious > 0 else 'info' }}">Malicious: {{ vt.malicious }}</span>
+    <span class="badge badge-medium">Suspicious: {{ vt.suspicious }}</span>
+    <span class="badge badge-info">Harmless: {{ vt.harmless }}</span>
+    <span class="badge badge-info">Reputation: {{ vt.reputation }}</span>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Breaches -->
+{% if result.breaches and result.breaches.breaches %}
+<section class="section">
+  <h2 class="section-title">Data Breaches <span class="count-badge">{{ result.breaches.breaches | length }}</span></h2>
+  <div class="card">
+    <table class="data-table">
+      <thead><tr><th>Breach</th><th>Date</th><th>Records</th><th>Data Types</th></tr></thead>
+      <tbody>
+        {% for b in result.breaches.breaches %}
+        <tr>
+          <td><strong>{{ b.name }}</strong><br><small class="muted">{{ b.domain }}</small></td>
+          <td>{{ b.breach_date }}</td>
+          <td>{{ "{:,}".format(b.pwn_count) }}</td>
+          <td>{% for dc in b.data_classes %}<span class="tag">{{ dc }}</span>{% endfor %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<!-- GitHub Leaks -->
+{% if result.github_dorks and result.github_dorks.leaks %}
+<section class="section">
+  <h2 class="section-title">GitHub Secret Leaks <span class="count-badge">{{ result.github_dorks.leaks | length }}</span></h2>
+  <div class="card">
+    <table class="data-table">
+      <thead><tr><th>Repository</th><th>File</th><th>Type</th><th>Link</th></tr></thead>
+      <tbody>
+        {% for leak in result.github_dorks.leaks %}
+        <tr>
+          <td>{{ leak.repo }}</td>
+          <td><code class="code-inline">{{ leak.file_path }}</code></td>
+          <td><span class="badge badge-high">{{ leak.leak_type }}</span></td>
+          <td><a href="{{ leak.url }}" class="link" target="_blank">View</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<footer class="report-footer">
+  <p>Generated by <strong>ReconBot</strong> — Passive reconnaissance only. No active scanning performed.</p>
+  <p>Scan ID: {{ result.scan_id }} | {{ now }}</p>
+</footer>
+
+</body>
+</html>
